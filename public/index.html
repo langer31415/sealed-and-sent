@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sealed &amp; Sent — free invitation maker and online RSVPs</title>
+<meta name="description" content="Design a printable invitation for free and download it as a PDF or image, or send digital invitations with an envelope reveal and track RSVPs online. No account needed.">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .maker { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: start }
+  @media (max-width: 900px) { .maker { grid-template-columns: minmax(0, 1fr) } .card-wrap { order: -1 } }
+  .card-wrap { position: sticky; top: 80px; display: grid; place-items: center; padding: 28px; border-radius: 18px; background: rgba(255,255,255,.06) }
+  #card { width: min(100%, 470px); height: auto; aspect-ratio: 5/7; box-shadow: 0 24px 60px rgba(0,0,0,.4); border-radius: 4px; background: #fff }
+  .band .panel { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14) }
+  .band label, .band .muted { color: #e7cfe0 }
+  .band input, .band select, .band textarea { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.2) }
+  .band option { color: #000 }
+  .band .chip { background: transparent; color: #fff; border-color: rgba(255,255,255,.3) }
+  .band .chip.on { background: #fff; color: var(--band) }
+  .band .sw { border-color: var(--band) }
+  .band .sw.on { box-shadow: 0 0 0 3px #fff }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 18px; counter-reset: s }
+  .steps div { border-top: 3px solid var(--accent); padding-top: 14px }
+  .steps b { font-family: Fraunces, serif; font-size: 20px; display: block; margin-bottom: 4px }
+  #savedImg { width: min(100%, 360px); display: block; margin-top: 10px; border-radius: 4px }
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="logo" href="/"><i></i>Sealed &amp; Sent</a>
+  <nav><a href="#make" class="on">Invitation maker</a><a href="#rsvp">Online RSVPs</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav>
+</div></header>
+
+<section class="band" id="make">
+  <div class="wrap">
+    <h1>Make an invitation in a minute</h1>
+    <p style="max-width:620px;margin-top:-4px;color:#e7cfe0">Pick a design, type your details and download a print-ready PDF or image. It's free, with no account and no watermark.</p>
+    <div class="maker" style="margin-top:22px">
+      <div>
+        <div class="panel">
+          <label>Design</label>
+          <div class="chips" id="tpl"></div>
+          <label style="margin-top:14px">Colour</label>
+          <div class="chips" id="acc"></div>
+        </div>
+        <div class="panel">
+          <div class="grid">
+            <div><label for="pre">Opening line</label><input id="pre"></div>
+            <div><label for="title">Title or names</label><input id="title"></div>
+            <div><label for="hosts">Hosted by</label><input id="hosts"></div>
+            <div><label for="date">Date</label><input id="date" type="date"></div>
+            <div><label for="time">Time</label><input id="time" type="time"></div>
+            <div><label for="deadline">RSVP by (optional)</label><input id="deadline" type="date"></div>
+            <div><label for="venue">Venue</label><input id="venue"></div>
+            <div><label for="addr">Address</label><input id="addr"></div>
+          </div>
+          <div style="margin-top:14px"><label for="msg">Message</label><textarea id="msg"></textarea></div>
+          <p class="muted" style="margin:10px 0 0">Sample text is filled in. Replace it with your own.</p>
+        </div>
+        <div class="panel">
+          <div class="row" style="align-items:end">
+            <div style="flex:1 1 200px"><label for="size">PDF size</label>
+              <select id="size"><option value="5x7">5 × 7 in card</option><option value="a5">A5 card</option><option value="letter2">US Letter, 2 per sheet with crop marks</option><option value="a4x2">A4, 2 per sheet with crop marks</option></select></div>
+            <button class="btn" id="pdf">Download PDF</button>
+            <button class="btn alt" id="png">Download image</button>
+          </div>
+          <div class="row" style="margin-top:14px"><button class="btn alt" id="toRsvp">Send this online and collect RSVPs →</button></div>
+          <p class="muted hidden" id="saveHint">If the download didn't start, right-click or long-press the image below and save it.</p>
+          <img id="savedImg" class="hidden" alt="Your invitation">
+        </div>
+      </div>
+      <div class="card-wrap"><canvas id="card" aria-label="Invitation preview"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="rsvp">
+  <h2>Send it online and track who's coming</h2>
+  <div class="steps" style="margin-top:18px">
+    <div><b>Personal links</b>Every guest gets their own link that opens a sealed envelope addressed to them.</div>
+    <div><b>RSVPs that add up</b>Guests can accept or decline and give their party size, meal choices, dietary needs and a note. Your tracker counts everything live.</div>
+    <div><b>Easy for guests</b>Guests don't need an app or an account, and they get a button to add the event to their calendar.</div>
+    <div><b>Private by design</b>There are no ads and no tracking. Your event is deleted automatically a year after it happens, or whenever you choose.</div>
+  </div>
+  <div class="row" style="margin-top:22px"><button class="btn" id="startBlank">Start an RSVP event</button></div>
+
+  <div id="mine" class="panel hidden" style="margin-top:28px">
+    <h3>Your events on this device</h3>
+    <div id="mineList"></div>
+    <p class="muted">These links are stored only in this browser. Each one is the key to an event's dashboard, so keep a copy somewhere safe.</p>
+  </div>
+  <form class="hidden" aria-hidden="true"><input id="website" tabindex="-1" autocomplete="off"></form>
+</section>
+
+<footer><div class="in"><span>© <span id="yr"></span> Sealed &amp; Sent</span><a href="/terms.html">Terms of use</a><a href="/privacy.html">Privacy</a><span>Not affiliated with any other invitation service.</span></div></footer>
+<div class="toast" id="toast"></div>
+
+<script src="/render.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+  const $ = (s) => document.querySelector(s);
+  const KEY = 'ss.maker', MINE = 'ss.events';
+  const F = ['pre', 'title', 'hosts', 'date', 'time', 'deadline', 'venue', 'addr', 'msg'];
+  const sample = { template: 'garden', accent: SS.ACCENTS[0], pre: 'Please join us to celebrate', title: "Ava's 30th", hosts: 'Hosted by Jordan & friends',
+    date: '2027-04-17', time: '19:00', deadline: '2027-04-01', venue: 'The Glasshouse', addr: '42 Harbour Street', msg: 'Dinner, drinks and dancing.\nDress: cocktail.' };
+  let d = sample;
+  try { d = { ...sample, ...JSON.parse(localStorage.getItem(KEY)) }; } catch (e) {}
+  const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2400); };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  $('#yr').textContent = new Date().getFullYear();
+
+  F.forEach((f) => { $('#' + f).value = d[f] || ''; $('#' + f).addEventListener('input', () => { d[f] = $('#' + f).value; redraw(); }); });
+  function chips() {
+    $('#tpl').innerHTML = SS.TEMPLATES.map((t) => `<button class="chip${d.template === t.id ? ' on' : ''}" data-t="${t.id}">${t.name}</button>`).join('');
+    $('#acc').innerHTML = SS.ACCENTS.map((c) => `<button class="sw${d.accent === c ? ' on' : ''}" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('');
+  }
+  $('#tpl').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) { d.template = b.dataset.t; chips(); redraw(); } });
+  $('#acc').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { d.accent = b.dataset.c; chips(); redraw(); } });
+
+  let pending;
+  function redraw() {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => { SS.draw($('#card'), d); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} });
+  }
+  chips(); redraw(); SS.loadFonts().then(redraw);
+
+  const name = () => (d.title || 'invitation').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'invitation';
+  function save(blob, file) {
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = file; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  $('#png').onclick = () => $('#card').toBlob((b) => {
+    save(b, name() + '.png');
+    $('#savedImg').src = URL.createObjectURL(b); $('#savedImg').classList.remove('hidden'); $('#saveHint').classList.remove('hidden');
+  }, 'image/png');
+
+  $('#pdf').onclick = () => {
+    if (!window.jspdf) return toast("The PDF tool didn't load. Check your connection and try again.");
+    const img = $('#card').toDataURL('image/jpeg', 0.95), size = $('#size').value, { jsPDF } = window.jspdf;
+    let doc;
+    const crop = (doc, x, y, w, h, m) => {
+      doc.setLineWidth(0.005); doc.setDrawColor(120);
+      [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(([cx, cy]) => {
+        const sx = cx === x ? -1 : 1, sy = cy === y ? -1 : 1;
+        doc.line(cx + sx * m * 0.25, cy, cx + sx * m, cy); doc.line(cx, cy + sy * m * 0.25, cx, cy + sy * m);
+      });
+    };
+    if (size === '5x7') { doc = new jsPDF({ unit: 'in', format: [5, 7] }); doc.addImage(img, 'JPEG', 0, 0, 5, 7); }
+    else if (size === 'a5') { doc = new jsPDF({ unit: 'mm', format: 'a5' }); const w = 210 * 5 / 7; doc.addImage(img, 'JPEG', (148 - w) / 2, 0, w, 210); }
+    else if (size === 'letter2') {
+      doc = new jsPDF({ unit: 'in', format: 'letter', orientation: 'landscape' });
+      [0.25, 5.75].forEach((x) => { doc.addImage(img, 'JPEG', x, 0.75, 5, 7); crop(doc, x, 0.75, 5, 7, 0.2); });
+    } else {
+      doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+      const h = 180, w = h * 5 / 7; [(297 / 2 - w) / 2, 297 / 2 + (297 / 2 - w) / 2].forEach((x) => { doc.addImage(img, 'JPEG', x, 15, w, h); crop(doc, x, 15, w, h, 6); });
+    }
+    doc.setProperties({ title: d.title || 'Invitation', creator: 'Sealed & Sent' });
+    save(doc.output('blob'), name() + '.pdf');
+    toast('PDF ready');
+  };
+
+  // ---- create an RSVP event ----
+  function mine() { try { return JSON.parse(localStorage.getItem(MINE)) || []; } catch (e) { return []; } }
+  function showMine() {
+    const m = mine(); $('#mine').classList.toggle('hidden', !m.length);
+    $('#mineList').innerHTML = m.map((e) => `<p><a href="/manage.html#${esc(e.id)}.${esc(e.key)}">${esc(e.title || 'Untitled event')}</a> <span class="muted">created ${esc(new Date(e.at).toLocaleDateString())}</span></p>`).join('');
+  }
+  showMine();
+  async function create(fromDesign) {
+    const btns = [$('#toRsvp'), $('#startBlank')]; btns.forEach((b) => (b.disabled = true));
+    const event = fromDesign ? { ...d, mono: (d.title || '').trim().charAt(0).toUpperCase(), meals: '', diet: true } : { template: 'garden', title: 'Our event', diet: true };
+    try {
+      const r = await fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event, website: $('#website').value }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      const list = mine(); list.unshift({ id: j.id, key: j.adminKey, title: event.title, at: new Date().toISOString() });
+      try { localStorage.setItem(MINE, JSON.stringify(list.slice(0, 50))); } catch (e) {}
+      location.href = '/manage.html#' + j.id + '.' + j.adminKey;
+    } catch (e) { toast("Couldn't create the event: " + (e.message || 'network error')); btns.forEach((b) => (b.disabled = false)); }
+  }
+  $('#toRsvp').onclick = () => create(true);
+  $('#startBlank').onclick = () => create(false);
+}
+</script>
+</body>
+</html>

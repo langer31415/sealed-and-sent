@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event dashboard — Sealed &amp; Sent</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 20px }
+  .tabs button { border: 0; background: none; color: var(--muted); padding: 12px 14px; min-height: 44px; cursor: pointer; border-bottom: 3px solid transparent; font-weight: 600 }
+  .tabs button.on { color: var(--ink); border-color: var(--accent) }
+  .design { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start }
+  @media (max-width: 860px) { .design { grid-template-columns: minmax(0, 1fr) } }
+  #mini { width: 100%; aspect-ratio: 5/7; height: auto; border-radius: 4px; box-shadow: 0 12px 30px rgba(0,0,0,.18); background: #fff }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-bottom: 18px }
+  .stat { border: 1px solid var(--line); border-radius: 12px; padding: 16px }
+  .stat b { display: block; font: 700 34px/1.1 Fraunces, serif }
+  .stat span { font-size: 14px; color: var(--muted) }
+  .stat.big { background: var(--band); color: var(--band-ink); border-color: var(--band) }
+  .stat.big span { color: #e7cfe0 }
+  .bar { height: 12px; border-radius: 99px; background: var(--soft); overflow: hidden; display: flex; margin: 8px 0 18px }
+  .bar i { height: 100% }
+  .keybox { background: var(--soft); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px }
+  .keybox code { overflow-wrap: anywhere; font-size: 13px }
+  .meal { display: grid; grid-template-columns: 140px minmax(0, 1fr) 40px; gap: 10px; align-items: center; margin: 6px 0 }
+  .meal div { height: 14px; background: var(--accent); border-radius: 4px }
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="logo" href="/"><i></i>Sealed &amp; Sent</a>
+  <nav><a href="/">Invitation maker</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div id="loading" class="muted">Loading your event…</div>
+  <div id="err" class="panel hidden"><h2>We couldn't open this event</h2><p id="errMsg"></p><a class="btn" href="/">Back to start</a></div>
+
+  <div id="app" class="hidden">
+    <div class="row" style="justify-content:space-between"><h1 id="hTitle" style="margin:0"></h1><span class="muted" id="saveState"></span></div>
+    <div class="keybox" id="keybox">
+      <b>Bookmark this page.</b> Its address is the only key to your dashboard, and there is no password to reset if you lose it.
+      <div class="row" style="margin-top:8px"><code id="manageUrl"></code><button class="btn small alt" id="copyManage">Copy</button><button class="btn small alt" id="hideKey">Got it</button></div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button data-t="tracker" class="on">RSVP tracker</button><button data-t="guests">Guests &amp; links</button><button data-t="design">Invitation</button><button data-t="settings">Settings</button>
+    </div>
+
+    <!-- TRACKER -->
+    <section data-p="tracker">
+      <div class="stats" id="stats"></div>
+      <div class="bar" id="bar"></div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between">
+          <h3 style="margin:0">Responses</h3>
+          <div class="row"><select id="filter" style="width:auto"><option value="all">All parties</option><option value="yes">Attending</option><option value="no">Declined</option><option value="wait">Awaiting reply</option></select>
+          <button class="btn small alt" id="refresh">Refresh</button><button class="btn small alt" id="csv">Export CSV</button></div>
+        </div>
+        <div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>Party</th><th>Status</th><th>Attendees</th><th>Notes</th><th>Replied</th></tr></thead><tbody id="resp"></tbody></table></div>
+      </div>
+      <div class="panel"><h3>Meal counts</h3><div id="meals" class="muted"></div></div>
+    </section>
+
+    <!-- GUESTS -->
+    <section data-p="guests" class="hidden">
+      <div class="panel">
+        <h3>Add a party</h3>
+        <div class="grid" style="align-items:end">
+          <div><label for="gName">Name on the envelope</label><input id="gName" placeholder="The Rivera family"></div>
+          <div><label for="gEmail">Email (optional, only you see it)</label><input id="gEmail" type="email"></div>
+          <div><label for="gSeats">Seats</label><input id="gSeats" type="number" min="1" max="50" value="2"></div>
+          <div><button class="btn" id="addG" style="width:100%">Add</button></div>
+        </div>
+        <details style="margin-top:14px"><summary style="cursor:pointer">Paste a list</summary>
+          <p class="muted">One party per line, as <i>Name, email, seats</i>. The email and seats are optional.</p>
+          <textarea id="bulk" placeholder="The Rivera family, rivera@example.com, 4&#10;Sam Okafor, , 1"></textarea>
+          <button class="btn small alt" id="bulkAdd" style="margin-top:8px">Add all</button>
+        </details>
+      </div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between"><h3 style="margin:0">Guest list</h3><span class="muted" id="gCount"></span></div>
+        <div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>Party</th><th>Seats</th><th>Status</th><th>Invitation link</th><th></th></tr></thead><tbody id="gRows"></tbody></table></div>
+        <p class="muted">Send each party its own link by text, email or chat, whatever suits them. Anyone who has a link can open that one invitation and reply, so share each link only with that party.</p>
+      </div>
+    </section>
+
+    <!-- DESIGN -->
+    <section data-p="design" class="hidden">
+      <div class="design">
+        <div>
+          <div class="panel">
+            <label>Card design</label><div class="chips" id="tpl"></div>
+            <label style="margin-top:14px">Colour</label><div class="chips" id="acc"></div>
+            <div class="grid" style="margin-top:14px">
+              <div><label for="envelope">Envelope colour</label><select id="envelope">
+                <option value="#efe6da">Warm white</option><option value="#ffffff">Bright white</option><option value="#e3ece6">Sage</option><option value="#e3e9f3">Mist blue</option>
+                <option value="#f3e1e3">Blush</option><option value="#2c3a34">Forest</option><option value="#1f2b45">Midnight</option><option value="#3b1838">Plum</option></select></div>
+              <div><label for="liner">Envelope liner</label><select id="liner"><option value="dots">Dots</option><option value="stripes">Stripes</option><option value="check">Gingham</option><option value="waves">Waves</option><option value="none">Plain</option></select></div>
+              <div><label for="mono">Seal initials</label><input id="mono" maxlength="3"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="grid">
+              <div><label for="pre">Opening line</label><input id="pre"></div>
+              <div><label for="title">Title or names</label><input id="title"></div>
+              <div><label for="hosts">Hosted by</label><input id="hosts"></div>
+              <div><label for="date">Date</label><input id="date" type="date"></div>
+              <div><label for="time">Start</label><input id="time" type="time"></div>
+              <div><label for="end">End</label><input id="end" type="time"></div>
+              <div><label for="venue">Venue</label><input id="venue"></div>
+              <div><label for="addr">Address</label><input id="addr"></div>
+              <div><label for="deadline">RSVP by</label><input id="deadline" type="date"></div>
+            </div>
+            <div style="margin-top:14px"><label for="msg">Message</label><textarea id="msg"></textarea></div>
+          </div>
+          <div class="panel">
+            <h3>RSVP questions</h3>
+            <div class="grid">
+              <div><label for="meals">Meal choices, separated by commas (leave empty for none)</label><input id="meals" placeholder="Chicken, Fish, Vegetarian"></div>
+              <div><label for="question">Your own question (optional)</label><input id="question" placeholder="A song that gets you dancing?"></div>
+              <div><label for="diet">Ask about dietary needs</label><select id="diet"><option value="1">Yes</option><option value="0">No</option></select></div>
+            </div>
+          </div>
+          <div class="row"><button class="btn" id="saveDesign">Save invitation</button><a class="btn alt" id="previewLink" target="_blank" rel="noopener">Preview as a guest</a></div>
+        </div>
+        <div style="position:sticky;top:80px"><canvas id="mini"></canvas><p class="muted">The card your guests see once they open the envelope.</p></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section data-p="settings" class="hidden">
+      <div class="panel">
+        <h3>Accepting replies</h3>
+        <p>When RSVPs are closed, guests can still open their invitation but can't send or change a reply.</p>
+        <button class="btn alt" id="toggleClosed"></button>
+      </div>
+      <div class="panel">
+        <h3>Delete this event</h3>
+        <p>This permanently erases the event, the guest list and every reply from our servers, and every invitation link stops working. It can't be undone. If you don't delete it, the event is erased automatically 12 months after its date.</p>
+        <div class="row"><input id="confirmDel" placeholder='Type "delete" to confirm' style="max-width:260px"><button class="btn danger" id="del">Delete everything</button></div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer><div class="in"><span>Sealed &amp; Sent</span><a href="/terms.html">Terms of use</a><a href="/privacy.html">Privacy</a></div></footer>
+<div class="toast" id="toast"></div>
+
+<script src="/render.js"></script>
+<script>
+{
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2400); };
+  const [id, key] = location.hash.slice(1).split('.');
+  const F = ['pre', 'title', 'hosts', 'date', 'time', 'end', 'venue', 'addr', 'deadline', 'msg', 'meals', 'question', 'envelope', 'liner', 'mono'];
+  let S = null; // {event, guests, rsvps}
+
+  async function api(method, body) {
+    const r = await fetch('/api/events/' + encodeURIComponent(id || 'x'), { method, headers: { 'content-type': 'application/json', 'x-admin-key': key || '' }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({ error: 'Unexpected server response.' }));
+    if (!r.ok) throw new Error(j.error || 'Request failed.');
+    return j;
+  }
+  const inviteUrl = (g) => location.origin + '/invite.html?e=' + id + '&g=' + g.id;
+  const status = (g) => (S.rsvps[g.id] ? S.rsvps[g.id].att : 'wait');
+  const pill = (s) => `<span class="pill ${s}">${{ yes: 'Attending', no: 'Declined', wait: 'Awaiting' }[s]}</span>`;
+  async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch (e) { toast('Copy failed. Select the text and copy it yourself.'); } }
+
+  async function load(quiet) {
+    try {
+      S = await api('GET');
+      $('#loading').classList.add('hidden'); $('#app').classList.remove('hidden');
+      if (!quiet) fillDesign();
+      renderAll();
+    } catch (e) {
+      $('#loading').classList.add('hidden'); $('#err').classList.remove('hidden');
+      $('#errMsg').textContent = e.message + ' Check that you opened the full dashboard link you saved. If the event was deleted, or its date was more than 12 months ago, it no longer exists.';
+    }
+  }
+  function renderAll() {
+    $('#hTitle').textContent = S.event.title || 'Untitled event';
+    document.title = (S.event.title || 'Event') + ' — dashboard';
+    renderTracker(); renderGuests(); renderSettings();
+  }
+
+  // ---- tabs ----
+  $$('.tabs button').forEach((b) => (b.onclick = () => {
+    $$('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    $$('[data-p]').forEach((p) => p.classList.toggle('hidden', p.dataset.p !== b.dataset.t));
+    if (b.dataset.t === 'design') drawMini();
+  }));
+
+  // ---- key box ----
+  $('#manageUrl').textContent = location.href;
+  $('#copyManage').onclick = () => copy(location.href);
+  try { if (localStorage.getItem('ss.keyok.' + id)) $('#keybox').classList.add('hidden'); } catch (e) {}
+  $('#hideKey').onclick = () => { $('#keybox').classList.add('hidden'); try { localStorage.setItem('ss.keyok.' + id, '1'); } catch (e) {} };
+
+  // ---- tracker ----
+  function renderTracker() {
+    const G = S.guests, yes = G.filter((g) => status(g) === 'yes'), no = G.filter((g) => status(g) === 'no'), wait = G.filter((g) => status(g) === 'wait');
+    const heads = yes.reduce((a, g) => a + S.rsvps[g.id].people.length, 0), seats = G.reduce((a, g) => a + g.seats, 0);
+    $('#stats').innerHTML = [['big', heads, 'guests coming'], ['', seats, 'seats invited'], ['', yes.length, 'parties accepted'], ['', no.length, 'parties declined'], ['', wait.length, 'awaiting reply']]
+      .map(([c, n, l]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join('');
+    const p = (n) => (G.length ? (n / G.length) * 100 : 0);
+    $('#bar').innerHTML = `<i style="width:${p(yes.length)}%;background:var(--ok)"></i><i style="width:${p(no.length)}%;background:var(--no)"></i>`;
+    const f = $('#filter').value;
+    $('#resp').innerHTML = G.filter((g) => f === 'all' || status(g) === f).map((g) => {
+      const r = S.rsvps[g.id];
+      const ppl = r && r.att === 'yes' ? r.people.map((x) => `${esc(x.name)}${x.meal ? ` · <i>${esc(x.meal)}</i>` : ''}${x.diet ? ` <span class="muted">(${esc(x.diet)})</span>` : ''}`).join('<br>') : '';
+      const notes = [r && r.answer ? `<b>${esc(S.event.question || 'Answer')}:</b> ${esc(r.answer)}` : '', r && r.note ? esc(r.note) : ''].filter(Boolean).join('<br>');
+      return `<tr><td>${esc(g.name)}</td><td>${pill(status(g))}</td><td>${ppl}</td><td>${notes}</td><td class="muted">${r ? esc(new Date(r.at).toLocaleDateString()) : ''}</td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="muted">No parties here yet. Add guests in the Guests & links tab.</td></tr>';
+    const m = {}; yes.forEach((g) => S.rsvps[g.id].people.forEach((x) => { if (x.meal) m[x.meal] = (m[x.meal] || 0) + 1; }));
+    const max = Math.max(1, ...Object.values(m));
+    $('#meals').innerHTML = Object.keys(m).length ? Object.entries(m).map(([k, n]) => `<div class="meal"><span>${esc(k)}</span><div style="width:${(n / max) * 100}%"></div><b>${n}</b></div>`).join('') : 'No meal choices yet.';
+  }
+  $('#filter').onchange = renderTracker;
+  $('#refresh').onclick = () => load(true).then(() => toast('Up to date'));
+  setInterval(() => { if (!document.hidden && S && !$('[data-p=tracker]').classList.contains('hidden')) load(true); }, 30000);
+  $('#csv').onclick = () => {
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [['Party', 'Email', 'Seats', 'Status', 'Attendee', 'Meal', 'Dietary', 'Answer', 'Note', 'Replied', 'Invitation link']];
+    S.guests.forEach((g) => { const r = S.rsvps[g.id], s = status(g);
+      if (r && r.att === 'yes') r.people.forEach((x) => rows.push([g.name, g.email, g.seats, s, x.name, x.meal, x.diet, r.answer, r.note, r.at, inviteUrl(g)]));
+      else rows.push([g.name, g.email, g.seats, s, '', '', '', r && r.answer, r && r.note, r && r.at, inviteUrl(g)]); });
+    const blob = new Blob(['﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'rsvps.csv'; document.body.appendChild(a); a.click(); a.remove();
+  };
+
+  // ---- guests ----
+  async function saveGuests(list, msg) {
+    try { const j = await api('PUT', { guests: list }); S.guests = j.guests; const keep = new Set(S.guests.map((g) => g.id));
+      Object.keys(S.rsvps).forEach((k) => { if (!keep.has(k)) delete S.rsvps[k]; }); renderAll(); if (msg) toast(msg); }
+    catch (e) { toast(e.message); }
+  }
+  function renderGuests() {
+    $('#gCount').textContent = `${S.guests.length} parties · ${S.guests.reduce((a, g) => a + g.seats, 0)} seats`;
+    $('#gRows').innerHTML = S.guests.map((g) => `<tr><td>${esc(g.name)}${g.email ? `<br><span class="muted">${esc(g.email)}</span>` : ''}</td><td>${g.seats}</td><td>${pill(status(g))}</td>
+      <td><div class="row"><button class="btn small alt" data-copy="${esc(g.id)}">Copy link</button><a class="btn small alt" target="_blank" rel="noopener" href="${esc(inviteUrl(g))}">Open</a>${g.email ? `<a class="btn small alt" href="mailto:${encodeURIComponent(g.email)}?subject=${encodeURIComponent("You're invited: " + (S.event.title || ''))}&body=${encodeURIComponent('Open your invitation and RSVP here:\n' + inviteUrl(g))}">Email</a>` : ''}</div></td>
+      <td><button class="btn small danger" data-del="${esc(g.id)}">Remove</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No guests yet.</td></tr>';
+  }
+  $('#gRows').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-copy]'), d = e.target.closest('[data-del]');
+    if (c) copy(inviteUrl(S.guests.find((g) => g.id === c.dataset.copy)));
+    if (d) {
+      if (d.dataset.armed) saveGuests(S.guests.filter((g) => g.id !== d.dataset.del), 'Removed');
+      else { d.dataset.armed = 1; d.textContent = 'Confirm remove'; setTimeout(() => { if (d.isConnected) { delete d.dataset.armed; d.textContent = 'Remove'; } }, 4000); }
+    }
+  });
+  $('#addG').onclick = () => {
+    const name = $('#gName').value.trim(); if (!name) return toast('Enter a name');
+    saveGuests([...S.guests, { name, email: $('#gEmail').value.trim(), seats: +$('#gSeats').value || 1 }], 'Added ' + name);
+    $('#gName').value = ''; $('#gEmail').value = ''; $('#gName').focus();
+  };
+  $('#bulkAdd').onclick = () => {
+    const add = $('#bulk').value.split('\n').map((l) => l.split(',').map((s) => s.trim())).filter((p) => p[0]).map(([name, email, seats]) => ({ name, email: email || '', seats: +seats || 1 }));
+    if (!add.length) return toast('Nothing to add');
+    saveGuests([...S.guests, ...add], `Added ${add.length} parties`); $('#bulk').value = '';
+  };
+
+  // ---- design ----
+  function chips() {
+    $('#tpl').innerHTML = SS.TEMPLATES.map((t) => `<button class="chip${S.event.template === t.id ? ' on' : ''}" data-t="${t.id}">${t.name}</button>`).join('');
+    $('#acc').innerHTML = SS.ACCENTS.map((c) => `<button class="sw${S.event.accent === c ? ' on' : ''}" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('');
+  }
+  $('#tpl').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) { S.event.template = b.dataset.t; chips(); drawMini(); dirty(); } });
+  $('#acc').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { S.event.accent = b.dataset.c; chips(); drawMini(); dirty(); } });
+  function fillDesign() {
+    F.forEach((f) => ($('#' + f).value = S.event[f] ?? ''));
+    $('#diet').value = S.event.diet ? '1' : '0'; chips();
+    $('#previewLink').href = S.guests[0] ? inviteUrl(S.guests[0]) : '#';
+  }
+  function readDesign() { F.forEach((f) => (S.event[f] = $('#' + f).value)); S.event.diet = $('#diet').value === '1'; }
+  let mini; function drawMini() { cancelAnimationFrame(mini); mini = requestAnimationFrame(() => { readDesign(); SS.draw($('#mini'), S.event); }); }
+  const dirty = () => ($('#saveState').textContent = 'Unsaved changes');
+  [...F, 'diet'].forEach((f) => $('#' + f).addEventListener('input', () => { drawMini(); dirty(); }));
+  $('#saveDesign').onclick = async () => {
+    readDesign();
+    try { const j = await api('PUT', { event: S.event }); S.event = j.event; renderAll(); $('#saveState').textContent = 'Saved'; toast('Invitation saved');
+      try { const l = JSON.parse(localStorage.getItem('ss.events')) || []; const m = l.find((x) => x.id === id); if (m) { m.title = S.event.title; localStorage.setItem('ss.events', JSON.stringify(l)); } } catch (e) {}
+    } catch (e) { toast(e.message); }
+  };
+  $('#previewLink').addEventListener('click', (e) => { if (!S.guests[0]) { e.preventDefault(); toast('Add a guest first, then preview their invitation'); } });
+  window.addEventListener('beforeunload', (e) => { if ($('#saveState').textContent === 'Unsaved changes') e.preventDefault(); });
+
+  // ---- settings ----
+  function renderSettings() { $('#toggleClosed').textContent = S.event.closed ? 'Reopen RSVPs' : 'Close RSVPs'; }
+  $('#toggleClosed').onclick = async () => {
+    try { const j = await api('PUT', { event: { ...S.event, closed: !S.event.closed } }); S.event = j.event; renderSettings(); toast(S.event.closed ? 'RSVPs closed' : 'RSVPs reopened'); } catch (e) { toast(e.message); }
+  };
+  $('#del').onclick = async () => {
+    if ($('#confirmDel').value.trim().toLowerCase() !== 'delete') return toast('Type "delete" to confirm');
+    try { await api('DELETE');
+      try { const l = (JSON.parse(localStorage.getItem('ss.events')) || []).filter((x) => x.id !== id); localStorage.setItem('ss.events', JSON.stringify(l)); } catch (e) {}
+      $('#app').innerHTML = '<div class="panel"><h2>Event deleted</h2><p>The event, its guest list and all replies have been erased.</p><a class="btn" href="/">Back to start</a></div>';
+    } catch (e) { toast(e.message); }
+  };
+
+  SS.loadFonts().then(() => { if (S) drawMini(); });
+  if (!id || !key) { $('#loading').classList.add('hidden'); $('#err').classList.remove('hidden'); $('#errMsg').textContent = 'This link is incomplete. Open the full dashboard link you saved when you created the event.'; }
+  else load();
+}
+</script>
+</body>
+</html>
