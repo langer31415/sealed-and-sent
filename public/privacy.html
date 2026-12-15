@@ -27,7 +27,7 @@
     <thead><tr><th>Data</th><th>Whose</th><th>Purpose</th><th>Legal basis (UK/EU GDPR)</th></tr></thead>
     <tbody>
       <tr><td>Event details: title, hosts, date, venue, message, design choices</td><td>Host</td><td>Showing the invitation</td><td>Contract: providing the service you asked for</td></tr>
-      <tr><td>Guest list: party names, seat counts, optional emails</td><td>Guests, entered by the host</td><td>Personal invitation links and the host's tracker</td><td>The host's legitimate interest in organising their event; ours in providing the service to them</td></tr>
+      <tr><td>Guest list: party names, seat counts, optional emails and WhatsApp numbers</td><td>Guests, entered by the host</td><td>Personal invitation links and the host's tracker</td><td>The host's legitimate interest in organising their event; ours in providing the service to them</td></tr>
       <tr><td>RSVP replies: attendance, attendee names, meal choice, dietary notes, answers, notes</td><td>Guests</td><td>Telling the host who is coming</td><td>Legitimate interest. Dietary notes are given voluntarily, and the host asks for them only for catering.</td></tr>
       <tr><td>A one-way hash of the host's dashboard key</td><td>Host</td><td>Checking dashboard access</td><td>Contract</td></tr>
       <tr><td>Technical request logs kept by our hosting provider, such as IP address and time</td><td>Everyone</td><td>Security and abuse prevention</td><td>Legitimate interest</td></tr>
@@ -46,8 +46,11 @@
   </ul>
   <p>Where data leaves the UK or EEA, we rely on the providers' Standard Contractual Clauses or the EU–US Data Privacy Framework.</p>
 
+  <h2>If the host uses WhatsApp</h2>
+  <p>The dashboard has buttons that open WhatsApp with a message already written. When the host presses one, the guest's WhatsApp number (if the host saved one) and the message, which includes the party name, event details and invitation link, are passed to WhatsApp, a Meta company. The host decides whether to send it. We don't send WhatsApp messages ourselves, and we don't load any WhatsApp code on our pages. WhatsApp's own privacy policy covers what happens there.</p>
+
   <h2>How long we keep it</h2>
-  <p>Events, guest lists and replies are erased 12 months after the event date, or right away when the host deletes the event. If a host removes a guest, that guest's reply is erased at the same time. Hosting logs are kept according to our hosting provider's retention policy.</p>
+  <p>Events, guest lists and replies are erased 12 months after the event date, or right away when the host deletes the event. If the event date was already in the past when the event was created, the 12 months run from the day it was created. Events with no date are erased 24 months after they were created. A clean-up runs daily. If a host removes a guest, that guest's reply is erased at the same time. Hosting logs are kept according to our hosting provider's retention policy.</p>
 
   <h2>Security</h2>
   <p>Every link uses a long random identifier. Dashboard keys are stored only as a hash. All traffic is encrypted with HTTPS, and pages are set not to pass links on to other websites. Anyone holding a link can still open what it points to, so share links carefully.</p>

@@ -77,5 +77,7 @@ footer .in { max-width: 1240px; margin: auto; padding: 22px 20px; display: flex;
   .stack td { display: flow-root; border: 0; padding: 3px 0 3px 8em }
   .stack td::before { content: attr(data-l); float: left; width: 7.5em; margin-left: -8em; color: var(--muted) }
   .stack td:empty { display: none }
+  .stack td[colspan] { padding-left: 0 }
+  .stack td[colspan]::before { content: none }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }

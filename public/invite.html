@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>You're invited</title>
 <meta name="robots" content="noindex">
+<meta property="og:title" content="You're invited">
+<meta property="og:description" content="Tap to open your invitation and RSVP.">
 <link rel="stylesheet" href="/app.css">
 <style>
   body { --env: #efe6da; --seal: #b5476a; --liner: #b5476a88; --pat: none; --patsize: 14px 14px;
@@ -45,7 +47,7 @@
 <body>
 <main class="stage">
   <p id="loading" class="hint" style="margin-top:30vh">Opening your invitation…</p>
-  <div id="err" class="panel hidden" style="margin-top:20vh;max-width:460px;text-align:center"><h2>Invitation not found</h2><p class="muted">This link may be incomplete, or the host may have removed the event. Ask your host for a new link.</p></div>
+  <div id="err" class="panel hidden" style="margin-top:20vh;max-width:460px;text-align:center"><h2 id="errHead">Invitation not found</h2><p class="muted" id="errText">This link may be incomplete, or the host may have removed the event. Ask your host for a new link.</p></div>
 
   <div id="closed" class="hidden" style="text-align:center">
     <button class="env-wrap" id="envBtn" aria-label="Open your invitation">
@@ -106,15 +108,18 @@
   let ev, guest, rsvp;
 
   async function start() {
+    let missing = false;
     try {
-      const r = await fetch(url); const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      const r = await fetch(url); missing = r.status === 404; const j = await r.json(); if (!r.ok) throw new Error(j.error);
       ({ event: ev, guest, rsvp } = j);
-    } catch (e) { $('#loading').classList.add('hidden'); $('#err').classList.remove('hidden'); return; }
+    } catch (e) {
+      if (!missing) { $('#errHead').textContent = "We couldn't open your invitation"; $('#errText').textContent = 'Check your connection, then reload this page.'; }
+      $('#loading').classList.add('hidden'); $('#err').classList.remove('hidden'); return; }
     const st = document.body.style, dark = ['#2c3a34', '#1f2b45', '#3b1838'].includes(ev.envelope);
     st.setProperty('--env', ev.envelope); st.setProperty('--seal', ev.accent); st.setProperty('--liner', ev.accent + 'aa');
     st.setProperty('--pat', PAT[ev.liner][0]); st.setProperty('--patsize', PAT[ev.liner][1]);
     $('#env').classList.toggle('dark', dark);
-    $('#seal').textContent = ev.mono || (ev.title || '♥').charAt(0);
+    $('#seal').textContent = ev.mono || [...(ev.title || '♥')][0];
     $('#to').textContent = guest.name;
     document.title = "You're invited: " + (ev.title || 'an event');
     $('#loading').classList.add('hidden'); $('#closed').classList.remove('hidden');
@@ -133,15 +138,17 @@
   $('#envBtn').onclick = () => {
     $('#env').classList.add('open');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(() => { $('#closed').classList.add('hidden'); $('#reveal').classList.remove('hidden'); requestAnimationFrame(() => $('#reveal').classList.add('show')); }, reduce ? 0 : 1900);
+    setTimeout(() => { $('#closed').classList.add('hidden'); $('#reveal').classList.remove('hidden'); SS.preview($('#card'), ev); setTimeout(() => $('#reveal').classList.add('show'), 30); }, reduce ? 0 : 1900);
   };
+
+  window.addEventListener('resize', () => { if (ev && $('#card').clientWidth) SS.preview($('#card'), ev); });
 
   const meals = () => (ev.meals || '').split(',').map((s) => s.trim()).filter(Boolean);
   function setupForm() {
     $('#count').innerHTML = Array.from({ length: guest.seats }, (_, i) => `<option value="${i + 1}">${i + 1} of ${guest.seats}</option>`).join('');
     $('#qWrap').classList.toggle('hidden', !ev.question); $('#qLab').textContent = ev.question;
     document.querySelectorAll('[name=att]').forEach((x) => (x.checked = rsvp?.att === x.value));
-    $('#count').value = rsvp?.att === 'yes' ? rsvp.people.length : guest.seats;
+    $('#count').value = rsvp?.att === 'yes' ? Math.min(rsvp.people.length, guest.seats) : guest.seats;
     $('#ans').value = rsvp?.answer || ''; $('#note').value = rsvp?.note || '';
     people(rsvp?.att === 'yes' ? rsvp.people : null); toggleYes();
     if (ev.closed) { $('#form').classList.add('hidden'); $('#done').classList.toggle('hidden', !rsvp); $('#change').classList.add('hidden'); $('#closedMsg').classList.remove('hidden'); if (rsvp) doneText(); return; }
@@ -186,10 +193,13 @@
   $('#cal').onclick = () => {
     const f = (d, t) => (d + 'T' + (t || '00:00')).replace(/[-:]/g, '') + '00';
     const x = (s) => String(s || '').replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
+    // A party that ends after midnight ends on the next day.
+    let endDay = ev.date;
+    if (ev.end && ev.end <= ev.time) { const n = new Date(ev.date + 'T00:00:00Z'); n.setUTCDate(n.getUTCDate() + 1); endDay = n.toISOString().slice(0, 10); }
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sealed and Sent//EN', 'BEGIN:VEVENT', 'UID:' + E + '-' + G + '@sealed-and-sent', 'DTSTAMP:' + stamp,
       ev.time ? 'DTSTART:' + f(ev.date, ev.time) : 'DTSTART;VALUE=DATE:' + ev.date.replace(/-/g, ''),
-      ev.time ? 'DTEND:' + f(ev.date, ev.end || ev.time) : '', 'SUMMARY:' + x(ev.title), 'LOCATION:' + x([ev.venue, ev.addr].filter(Boolean).join(', ')),
+      ev.time && ev.end ? 'DTEND:' + f(endDay, ev.end) : '', 'SUMMARY:' + x(ev.title), 'LOCATION:' + x([ev.venue, ev.addr].filter(Boolean).join(', ')),
       'DESCRIPTION:' + x(ev.msg), 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'invitation.ics';
     document.body.appendChild(a); a.click(); a.remove();

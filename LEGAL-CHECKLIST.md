@@ -42,7 +42,7 @@ The footer and the Terms already say the site is independent and not affiliated 
 ## 5. Privacy compliance (most already built in)
 
 - [x] Data minimisation: no accounts, no tracking, no analytics, no cookies.
-- [x] Automatic deletion 12 months after the event date (`RETAIN_DAYS` in `lib/core.mjs`).
+- [x] Automatic deletion 12 months after the event date (`RETAIN_DAYS` in `lib/core.mjs`), by a daily job (`netlify/functions/cleanup.mjs`). After deploying, check that the job appears as scheduled in Netlify.
 - [x] Hosts can delete everything, and removing a guest also erases their reply.
 - [x] Guests see only their own invitation; dashboard keys are stored as SHA-256 hashes.
 - [x] `Referrer-Policy: no-referrer` stops invitation links leaking to other sites.
@@ -56,6 +56,13 @@ Right now hosts send links themselves, so the service doesn't send any email. If
 - Follow the CAN-SPAM Act (US) and PECR/GDPR (UK/EU): identify the sender, include a physical address in non-personal or marketing mail, and never send marketing to guests.
 - Send only the invitation the host asked for. Never add guests to your own mailing list.
 - Use a reputable provider and set up SPF, DKIM and DMARC on your domain.
+
+### WhatsApp
+
+- The site only opens WhatsApp with a message written; the host sends it from their own account. No WhatsApp Business account or API is involved.
+- Message only people you know and who would expect to hear from you. WhatsApp's terms don't allow bulk or automated messages from personal accounts, and it can ban accounts that send them.
+- The buttons use the plain word "WhatsApp", with no logo. If you want the logo, follow Meta's brand guidelines, and don't suggest that WhatsApp endorses the site.
+- Sending messages automatically would need the WhatsApp Business Platform, approved message templates, guest opt-in and, usually, per-message fees.
 
 ## 7. Third-party licences used
 

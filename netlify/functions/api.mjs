@@ -1,14 +1,8 @@
-import { getStore } from '@netlify/blobs';
 import { handle } from '../../lib/core.mjs';
+import { blobStore } from '../../lib/blob-store.mjs';
 
 export default async (req) => {
-  const blobs = getStore({ name: 'sealed-and-sent', consistency: 'strong' });
-  const store = {
-    get: (k) => blobs.get(k, { type: 'json' }),
-    set: (k, v) => blobs.setJSON(k, v),
-    del: (k) => blobs.delete(k),
-    list: async (prefix) => (await blobs.list({ prefix })).blobs.map((b) => b.key),
-  };
+  const store = blobStore();
   const url = new URL(req.url);
   const body = ['POST', 'PUT'].includes(req.method) ? await req.text() : '';
   let r;

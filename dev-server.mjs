@@ -8,7 +8,7 @@ import { handle } from './lib/core.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(root, 'public');
-const dbFile = path.join(root, '.dev-data.json');
+const dbFile = process.env.DEV_DATA || path.join(root, '.dev-data.json');
 const PORT = Number(process.env.PORT) || 8787;
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain' };
 
@@ -27,12 +27,16 @@ http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/')) {
     let body = '';
     for await (const c of req) body += c;
-    const r = await handle({ method: req.method, path: url.pathname.slice(5), key: req.headers['x-admin-key'], body }, store);
+    let r;
+    try { r = await handle({ method: req.method, path: url.pathname.slice(5), key: req.headers['x-admin-key'], body }, store); }
+    catch (e) { console.error(e); r = { status: 500, body: { error: 'Server error. Please try again.' } }; }
     res.writeHead(r.status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     return res.end(JSON.stringify(r.body));
   }
-  let file = path.normalize(path.join(pub, decodeURIComponent(url.pathname)));
-  if (!file.startsWith(pub)) { res.writeHead(403); return res.end(); }
+  let file;
+  try { file = path.normalize(path.join(pub, decodeURIComponent(url.pathname))); }
+  catch { res.writeHead(400); return res.end(); }
+  if (file !== pub && !file.startsWith(pub + path.sep)) { res.writeHead(403); return res.end(); }
   try {
     if ((await fs.stat(file)).isDirectory()) file = path.join(file, 'index.html');
     const data = await fs.readFile(file);
@@ -41,4 +45,4 @@ http.createServer(async (req, res) => {
   } catch {
     res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Not found');
   }
-}).listen(PORT, () => console.log(`Sealed & Sent dev server: http://localhost:${PORT}`));
+}).listen(PORT, 'localhost', () => console.log(`Sealed & Sent dev server: http://localhost:${PORT}`));

@@ -131,9 +131,12 @@
     },
   };
 
-  function draw(cv, d) {
-    cv.width = W; cv.height = H;
-    const c = cv.getContext('2d'), T = S[d.template] || S.garden, r = rng(seedOf(d.title + d.template));
+  // Draws at print size by default; pass a smaller pixel width for a sharp on-screen version.
+  function draw(cv, d, width = W) {
+    const z = Math.min(W, Math.max(100, Math.round(width))) / W;
+    cv.width = Math.round(W * z); cv.height = Math.round(H * z);
+    const c = cv.getContext('2d'); c.scale(z, z);
+    const T = S[d.template] || S.garden, r = rng(seedOf(d.title + d.template));
     const accent = /^#[0-9a-f]{6}$/i.test(d.accent || '') ? d.accent : ACCENTS[0];
     d = { ...d, accent };
     c.fillStyle = typeof T.paper === 'function' ? T.paper(d) : T.paper; c.fillRect(0, 0, W, H);
@@ -142,15 +145,29 @@
     if ('letterSpacing' in c) c.letterSpacing = '0px';
 
     // Build text blocks, measure, then centre vertically in the template's area.
-    const B = [], muted = mix(T.ink, typeof T.paper === 'function' ? T.paper(d) : T.paper, 0.35);
-    const add = (text, font, lh, color, opts = {}) => { if (!text) return; c.font = font; if ('letterSpacing' in c) c.letterSpacing = (opts.sp || 0) + 'px';
-      wrap(c, opts.upper ? text.toUpperCase() : text, T.maxW).forEach((ln) => B.push({ ln, font, lh, color, sp: opts.sp || 0 })); };
-    const gap = (h) => B.push({ gap: h });
-    const bf = T.body;
+    let B, k; const muted = mix(T.ink, typeof T.paper === 'function' ? T.paper(d) : T.paper, 0.35);
+    const add = (text, font, lh, color, opts = {}) => { if (!text) return;
+      const t = opts.upper ? text.toUpperCase() : text;
+      // A single long word shrinks only its own block; `k` shrinks the whole card to fit its height.
+      for (let s = k; ; s *= 0.95) {
+        const f = font.replace(/(\d+)px/, (_, n) => n * s + 'px'), sp = (opts.sp || 0) * s;
+        c.font = f; if ('letterSpacing' in c) c.letterSpacing = sp + 'px';
+        const lines = wrap(c, t, T.maxW);
+        if (s > 0.1 && lines.some((ln) => c.measureText(ln).width > T.maxW + 2)) continue;
+        lines.forEach((ln) => B.push({ ln, font: f, lh: lh * s, color, sp }));
+        return;
+      }
+    };
+    const gap = (h) => B.push({ gap: h * k });
+    const bf = T.body, [top, bot] = T.area;
+    let total;
+    // Shrink the text until it fits, so long wording can't run off the card.
+    for (k = 1; ; k -= 0.04) {
+    B = [];
     add(d.pre, `400 40px ${bf}`, 60, muted, { upper: true, sp: 8 }); gap(30);
     add(d.title, T.titleFont, T.titleLH, T.title(d), { upper: T.upper }); gap(20);
     add(d.hosts, `italic 500 56px ${bf}`, 70, T.ink); gap(40);
-    B.push({ orn: true, lh: 50 }); gap(40);
+    B.push({ orn: true, lh: 50 * k }); gap(40);
     add(fmtDate(d.date, d.time), `600 44px ${bf}`, 64, T.ink, { upper: true, sp: 5 }); gap(14);
     add(d.venue, `600 56px ${bf}`, 70, T.ink);
     add(d.addr, `400 42px ${bf}`, 58, muted); gap(40);
@@ -158,15 +175,17 @@
     if (d.deadline) add('Kindly reply by ' + new Date(d.deadline + 'T12:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric' }),
       `italic 500 42px ${bf}`, 58, muted);
 
-    let total = B.reduce((a, b) => a + (b.gap || b.lh), 0);
-    const [top, bot] = T.area;
+    total = B.reduce((a, b) => a + (b.gap || b.lh), 0);
+    if (total <= bot - top || k < 0.3) break;
+    }
     let y = top + Math.max(0, (bot - top - total) / 2);
     B.forEach((b) => {
       if (b.gap) { y += b.gap; return; }
       if (b.orn) {
-        c.strokeStyle = d.accent; c.fillStyle = d.accent; c.lineWidth = 3;
-        c.beginPath(); c.moveTo(W / 2 - 170, y + 25); c.lineTo(W / 2 - 30, y + 25); c.moveTo(W / 2 + 30, y + 25); c.lineTo(W / 2 + 170, y + 25); c.stroke();
-        c.save(); c.translate(W / 2, y + 25); c.rotate(Math.PI / 4); c.fillRect(-11, -11, 22, 22); c.restore();
+        c.strokeStyle = c.fillStyle = typeof T.paper === 'function' ? mix(d.accent, '#ffffff', 0.45) : d.accent; c.lineWidth = 3;
+        const m = y + b.lh / 2;
+        c.beginPath(); c.moveTo(W / 2 - 170, m); c.lineTo(W / 2 - 30, m); c.moveTo(W / 2 + 30, m); c.lineTo(W / 2 + 170, m); c.stroke();
+        c.save(); c.translate(W / 2, m); c.rotate(Math.PI / 4); c.fillRect(-11, -11, 22, 22); c.restore();
         y += b.lh; return;
       }
       c.font = b.font; c.fillStyle = b.color; if ('letterSpacing' in c) c.letterSpacing = b.sp + 'px';
@@ -176,5 +195,8 @@
     return cv;
   }
 
-  window.SS = { draw, loadFonts, fmtDate, TEMPLATES, ACCENTS, W, H, mix };
+  // Draws to match the size the canvas has on screen, so small text stays readable.
+  const preview = (cv, d) => draw(cv, d, cv.clientWidth ? cv.clientWidth * (window.devicePixelRatio || 1) : W);
+
+  window.SS = { draw, preview, loadFonts, fmtDate, TEMPLATES, ACCENTS, W, H, mix };
 })();

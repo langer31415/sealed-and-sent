@@ -8,13 +8,21 @@
 <link rel="stylesheet" href="/app.css">
 <style>
   .maker { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: start }
-  @media (max-width: 900px) { .maker { grid-template-columns: minmax(0, 1fr) } .card-wrap { order: -1 } }
-  .card-wrap { position: sticky; top: 80px; display: grid; place-items: center; padding: 28px; border-radius: 18px; background: rgba(255,255,255,.06) }
-  #card { width: min(100%, 470px); height: auto; aspect-ratio: 5/7; box-shadow: 0 24px 60px rgba(0,0,0,.4); border-radius: 4px; background: #fff }
+  .card-wrap { position: sticky; top: 80px; display: grid; place-items: center; padding: 24px; border-radius: 18px; background: rgba(255,255,255,.06) }
+  /* Beside the form: never taller than the window, so the whole card stays in view. */
+  #card { width: min(100%, 470px, max(200px, (100vh - 160px) * 5 / 7)); height: auto; aspect-ratio: 5/7; box-shadow: 0 24px 60px rgba(0,0,0,.4); border-radius: 4px; background: #fff }
+  @media (max-width: 900px) { .maker { gap: 18px } .card-wrap { padding: 16px } }
+  /* Above the form: the card scrolls away with the page, so it can't cover the fields. */
+  @media (max-width: 680px) {
+    .maker { grid-template-columns: minmax(0, 1fr) }
+    .card-wrap { order: -1; position: static }
+    #card { width: min(100%, 280px) }
+  }
   .band .panel { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14) }
   .band label, .band .muted { color: #e7cfe0 }
   .band input, .band select, .band textarea { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.2) }
-  .band option { color: #000 }
+  .band input, .band select { color-scheme: dark }
+  .band option { color: #fff; background: var(--band) }
   .band .chip { background: transparent; color: #fff; border-color: rgba(255,255,255,.3) }
   .band .chip.on { background: #fff; color: var(--band) }
   .band .sw { border-color: var(--band) }
@@ -77,7 +85,7 @@
 <section class="wrap" id="rsvp">
   <h2>Send it online and track who's coming</h2>
   <div class="steps" style="margin-top:18px">
-    <div><b>Personal links</b>Every guest gets their own link that opens a sealed envelope addressed to them.</div>
+    <div><b>Personal links</b>Every guest gets their own link that opens a sealed envelope addressed to them. Share it by WhatsApp, text or email.</div>
     <div><b>RSVPs that add up</b>Guests can accept or decline and give their party size, meal choices, dietary needs and a note. Your tracker counts everything live.</div>
     <div><b>Easy for guests</b>Guests don't need an app or an account, and they get a button to add the event to their calendar.</div>
     <div><b>Private by design</b>There are no ads and no tracking. Your event is deleted automatically a year after it happens, or whenever you choose.</div>
@@ -118,12 +126,14 @@
   $('#tpl').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) { d.template = b.dataset.t; chips(); redraw(); } });
   $('#acc').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { d.accent = b.dataset.c; chips(); redraw(); } });
 
-  let pending;
   function redraw() {
-    cancelAnimationFrame(pending);
-    pending = requestAnimationFrame(() => { SS.draw($('#card'), d); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} });
+    $('#savedImg').classList.add('hidden'); $('#saveHint').classList.add('hidden'); // it shows the previous version
+    SS.preview($('#card'), d); // takes about a millisecond, so there is no need to wait for a frame
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
   }
   chips(); redraw(); SS.loadFonts().then(redraw);
+  window.addEventListener('resize', () => SS.preview($('#card'), d));
+  const printCard = async () => { await SS.loadFonts(); return SS.draw(document.createElement('canvas'), d); };
 
   const name = () => (d.title || 'invitation').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'invitation';
   function save(blob, file) {
@@ -131,14 +141,14 @@
     a.href = url; a.download = file; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
-  $('#png').onclick = () => $('#card').toBlob((b) => {
+  $('#png').onclick = async () => (await printCard()).toBlob((b) => {
     save(b, name() + '.png');
     $('#savedImg').src = URL.createObjectURL(b); $('#savedImg').classList.remove('hidden'); $('#saveHint').classList.remove('hidden');
   }, 'image/png');
 
-  $('#pdf').onclick = () => {
+  $('#pdf').onclick = async () => {
     if (!window.jspdf) return toast("The PDF tool didn't load. Check your connection and try again.");
-    const img = $('#card').toDataURL('image/jpeg', 0.95), size = $('#size').value, { jsPDF } = window.jspdf;
+    const img = (await printCard()).toDataURL('image/jpeg', 0.95), size = $('#size').value, { jsPDF } = window.jspdf;
     let doc;
     const crop = (doc, x, y, w, h, m) => {
       doc.setLineWidth(0.005); doc.setDrawColor(120);
@@ -179,6 +189,8 @@
       location.href = '/manage.html#' + j.id + '.' + j.adminKey;
     } catch (e) { toast("Couldn't create the event: " + (e.message || 'network error')); btns.forEach((b) => (b.disabled = false)); }
   }
+  // Coming back with the Back button restores the page as it was, with these buttons still disabled.
+  window.addEventListener('pageshow', () => { $('#toRsvp').disabled = $('#startBlank').disabled = false; showMine(); });
   $('#toRsvp').onclick = () => create(true);
   $('#startBlank').onclick = () => create(false);
 }
